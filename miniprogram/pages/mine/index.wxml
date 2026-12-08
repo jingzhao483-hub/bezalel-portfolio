@@ -1,0 +1,65 @@
+<view class="page">
+  <view class="panel" style="margin-top:8rpx">
+    <view class="studio-hero" style="padding-top:0">
+      <image class="avatar" mode="aspectFill" src="{{(user && user.avatarUrl) || '/assets/coast.jpg'}}"/>
+      <view style="flex:1">
+        <view class="title" style="font-size:38rpx">{{name}}</view>
+        <text class="meta">{{tagline}}</text>
+      </view>
+      <button wx:if="{{authenticated}}" class="pill-btn" bindtap="toggleEditBio">{{editingBio ? '取消' : '编辑简介'}}</button>
+    </view>
+
+    <view wx:if="{{!editingBio}}">
+      <view class="prose" style="margin-top:12rpx">{{bio}}</view>
+      <text wx:if="{{contact}}" class="meta" style="color:#2b5073;margin-top:12rpx">联系：{{contact}}</text>
+      <view class="stats-row" style="margin-bottom:0">
+        <view class="stat-card">
+          <view class="stat-num">{{worksCount}}</view>
+          <text class="meta">作品</text>
+        </view>
+        <view class="stat-card">
+          <view class="stat-num">{{projectsCount}}</view>
+          <text class="meta">项目</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else style="margin-top:16rpx">
+      <input class="input" data-field="name" placeholder="名称 / 工作室署名" value="{{name}}" bindinput="onFieldInput"/>
+      <input class="input" data-field="tagline" placeholder="创作身份 / 头衔" value="{{tagline}}" bindinput="onFieldInput"/>
+      <textarea class="input" style="height:160rpx;width:100%" data-field="bio" placeholder="个人简介" value="{{bio}}" bindinput="onFieldInput"/>
+      <input class="input" data-field="contact" placeholder="联系方式（选填）" value="{{contact}}" bindinput="onFieldInput"/>
+      <button class="primary-btn" disabled="{{busy}}" bindtap="saveBio">保存个人简介</button>
+    </view>
+  </view>
+
+  <button class="ghost-btn" open-type="share">转发「{{name}}」作品集给好友</button>
+
+  <block wx:if="{{!authenticated}}">
+    <button wx:if="{{!showOwnerAuth}}" class="ghost-btn" style="opacity:0.78" bindtap="toggleOwnerAuth">主理人管理验证</button>
+    <view wx:else class="panel">
+      <view class="tabs" style="margin-top:0">
+        <view class="tab {{loginMode==='code'?'active':''}}" data-mode="code" bindtap="switchMode">6位同步码</view>
+        <view class="tab {{loginMode==='email'?'active':''}}" data-mode="email" bindtap="switchMode">密码验证</view>
+      </view>
+      <block wx:if="{{loginMode==='code'}}">
+        <input class="input" type="number" maxlength="6" placeholder="输入电脑端6位同步码" value="{{quickCode}}" bindinput="onCodeInput"/>
+        <button class="primary-btn" disabled="{{busy}}" bindtap="submitQuickCode">进入主理人管理模式</button>
+      </block>
+      <block wx:else>
+        <input class="input" placeholder="主理人邮箱" value="{{email}}" bindinput="onEmailInput"/>
+        <input class="input" password placeholder="管理密码" value="{{password}}" bindinput="onPasswordInput"/>
+        <button class="primary-btn" disabled="{{busy}}" bindtap="submitEmailLogin">验证进入管理模式</button>
+      </block>
+    </view>
+  </block>
+
+  <block wx:else>
+    <button class="ghost-btn" bindtap="syncSession">立即刷新作品数据</button>
+    <button class="ghost-btn" style="color:#c95b50" bindtap="logout">退出管理模式（切换访客视角）</button>
+  </block>
+
+  <view class="tip-card">
+    点右上角「•••」→「添加到我的小程序」，下次在微信下拉即可直接打开。
+  </view>
+</view>

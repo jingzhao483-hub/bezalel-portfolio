@@ -1,0 +1,49 @@
+<view class="page">
+  <view class="topbar">
+    <text class="brand">Bezalel</text>
+    <button class="pill-btn" bindtap="goMine">{{authenticated ? (user.name || '已同步') : '微信 / 同步登录'}}</button>
+  </view>
+
+  <input class="search-bar" placeholder="搜索作品标题、角色或题材…" value="{{keyword}}" bindinput="onSearchInput"/>
+
+  <view class="tabs">
+    <view wx:for="{{categories}}" wx:key="*this" class="tab {{filter===item?'active':''}}" data-cat="{{item}}" bindtap="switchFilter">{{item}}</view>
+  </view>
+
+  <view wx:if="{{heroWork}}" class="hero-card" data-id="{{heroWork.id}}" bindtap="openWork">
+    <image class="hero-thumb" mode="aspectFill" src="{{heroWork.coverUrl || '/assets/coast.jpg'}}"/>
+    <view class="hero-badge">{{heroWork.type && heroWork.type.indexOf('video/')===0 ? '精选短片' : heroWork.category}}</view>
+    <view class="hero-info">
+      <view class="hero-title">{{heroWork.title}}</view>
+      <text class="meta">{{heroWork.category}}{{heroWork.role ? (' · ' + heroWork.role) : ''}}{{heroWork.published ? ' · 已发布' : ''}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{gridWorks.length > 0}}" class="grid">
+    <view wx:for="{{gridWorks}}" wx:key="id" class="work-card" data-id="{{item.id}}" bindtap="openWork">
+      <image class="card-thumb" mode="aspectFill" src="{{item.coverUrl || '/assets/coast.jpg'}}"/>
+      <view class="card-body">
+        <view class="card-title">{{item.title}}</view>
+        <text class="meta">{{item.category}}{{item.role ? (' · ' + item.role) : ''}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{!heroWork && !loading}}" class="panel" style="text-align:center">
+    <text class="meta">当前分类暂无匹配作品</text>
+  </view>
+
+  <block wx:if="{{projects.length > 0}}">
+    <view class="section">
+      <text>进行中的项目</text>
+      <text class="meta" style="margin-top:0">{{projects.length}} 个档案</text>
+    </view>
+    <view wx:for="{{projects}}" wx:key="id" class="project-item">
+      <image wx:if="{{item.coverUrl}}" class="project-cover" mode="aspectFill" src="{{item.coverUrl}}"/>
+      <view style="flex:1">
+        <view class="card-title">{{item.title}}</view>
+        <text class="meta">{{item.stage}}创作 · {{item.shots ? item.shots.length : 0}} 个镜头</text>
+      </view>
+    </view>
+  </block>
+</view>

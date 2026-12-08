@@ -1,0 +1,37 @@
+<view class="page">
+  <view class="studio-hero">
+    <image class="avatar" mode="aspectFill" src="{{(user && user.avatarUrl) || '/assets/coast.jpg'}}"/>
+    <view>
+      <view class="title">{{user ? user.name : '石头影像工作室'}}</view>
+      <text class="meta">独立影像创作者 · 导演 / 摄影 / 剪辑</text>
+    </view>
+  </view>
+
+  <view class="prose" style="margin-top:10rpx">用影像记录现场，也记录正在发生的故事。</view>
+
+  <view class="stats-row">
+    <view class="stat-card">
+      <view class="stat-num">{{works.length}}</view>
+      <text class="meta">展映作品</text>
+    </view>
+    <view class="stat-card">
+      <view class="stat-num">{{projects.length}}</view>
+      <text class="meta">创作项目</text>
+    </view>
+  </view>
+
+  <button class="primary-btn" open-type="share">转发工作室名片给好友</button>
+
+  <view class="section"><text>代表作品</text></view>
+  <view wx:for="{{works}}" wx:key="id" class="project-item" data-id="{{item.id}}" bindtap="openWork">
+    <image class="project-cover" mode="aspectFill" src="{{item.coverUrl || '/assets/coast.jpg'}}"/>
+    <view style="flex:1">
+      <view class="card-title">{{item.title}}</view>
+      <text class="meta">{{item.category}}{{item.role ? (' · ' + item.role) : ''}}</text>
+    </view>
+  </view>
+
+  <view class="tip-card">
+    点击微信右上角「•••」→「添加到我的小程序」，下次在微信首页下拉即可随时重新进入本工作室作品集。
+  </view>
+</view>

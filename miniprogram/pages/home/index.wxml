@@ -1,0 +1,92 @@
+<view wx:if="{{showSplash}}" class="mp-splash" bindtap="dismissSplash">
+  <view class="mp-wf">
+    <view class="mp-wf-col">
+      <view class="mp-wf-pane tall"></view>
+      <view class="mp-wf-pane"></view>
+      <view class="mp-wf-pane short"></view>
+    </view>
+    <view class="mp-wf-col" style="margin-top:-70rpx">
+      <view class="mp-wf-pane short"></view>
+      <view class="mp-wf-pane tall"></view>
+      <view class="mp-wf-pane"></view>
+    </view>
+    <view class="mp-wf-col" style="margin-top:30rpx">
+      <view class="mp-wf-pane"></view>
+      <view class="mp-wf-pane short"></view>
+      <view class="mp-wf-pane tall"></view>
+    </view>
+  </view>
+  <view class="mp-brand-card">
+    <view class="mp-brand-title">BЄZΛLЄL</view>
+    <view class="mp-brand-sub">בצלאל · VISUAL ATELIER</view>
+  </view>
+</view>
+
+<view class="page">
+  <view class="topbar">
+    <text class="brand">BЄZΛLЄL</text>
+    <button class="pill-btn" bindtap="goMine">{{authenticated ? (user.name || '我的') : '登录 / 同步'}}</button>
+  </view>
+
+  <view style="margin-bottom:24rpx">
+    <view class="title">{{user ? user.name : '石头影像'}}</view>
+    <text class="meta">{{(user && user.tagline) || '独立影像创作者 · 导演 / 摄影 / 剪辑'}}</text>
+  </view>
+
+  <view class="tabs" style="margin-top:0">
+    <view class="tab {{homeFeed==='推荐'?'active':''}}" data-feed="推荐" bindtap="switchFeed">推荐</view>
+    <view class="tab {{homeFeed==='精选'?'active':''}}" data-feed="精选" bindtap="switchFeed">精选</view>
+  </view>
+
+  <block wx:if="{{homeFeed==='推荐'}}">
+  <view wx:if="{{heroWork}}" class="hero-card" data-id="{{heroWork.id}}" bindtap="openWork">
+    <image class="hero-thumb" mode="aspectFill" src="{{heroWork.coverUrl || '/assets/coast.jpg'}}"/>
+    <view class="hero-badge">{{heroWork.type && heroWork.type.indexOf('video/')===0 ? '精选短片' : heroWork.category}}</view>
+    <view class="hero-info">
+      <view class="hero-title">{{heroWork.title}}</view>
+      <text class="meta">{{heroWork.category}}{{heroWork.role ? (' · ' + heroWork.role) : ''}}</text>
+    </view>
+  </view>
+
+  <block wx:if="{{recentWorks.length > 0}}">
+    <view class="section">
+      <text>精选作品</text>
+      <text style="color:#2b5073;font-size:26rpx" bindtap="goWorks">全部分类 →</text>
+    </view>
+    <view class="grid">
+      <view wx:for="{{recentWorks}}" wx:key="id" class="work-card" data-id="{{item.id}}" bindtap="openWork">
+        <image class="card-thumb" mode="aspectFill" src="{{item.coverUrl || '/assets/coast.jpg'}}"/>
+        <view class="card-body">
+          <view class="card-title">{{item.title}}</view>
+          <text class="meta">{{item.category}}{{item.role ? (' · ' + item.role) : ''}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:if="{{projects.length > 0}}">
+    <view class="section">
+      <text>进行中的项目</text>
+      <text style="color:#2b5073;font-size:26rpx" bindtap="goWorks">全部 →</text>
+    </view>
+    <view wx:for="{{projects}}" wx:key="id" class="project-item">
+      <image wx:if="{{item.coverUrl}}" class="project-cover" mode="aspectFill" src="{{item.coverUrl}}"/>
+      <view style="flex:1">
+        <view class="card-title">{{item.title}}</view>
+        <text class="meta">{{item.stage}}创作 · {{item.shots ? item.shots.length : 0}} 个镜头</text>
+      </view>
+    </view>
+  </block>
+  </block>
+
+  <block wx:else>
+    <view wx:for="{{curatedWorks}}" wx:key="id" class="hero-card" data-id="{{item.id}}" bindtap="openWork">
+      <image class="hero-thumb" mode="aspectFill" src="{{item.coverUrl || '/assets/coast.jpg'}}"/>
+      <view class="hero-badge">{{item.published ? '精选展映' : item.category}}</view>
+      <view class="hero-info">
+        <view class="hero-title">{{item.title}}</view>
+        <text class="meta">{{item.category}}{{item.role ? (' · ' + item.role) : ''}}</text>
+      </view>
+    </view>
+  </block>
+</view>
