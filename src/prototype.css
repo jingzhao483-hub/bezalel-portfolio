@@ -979,6 +979,7 @@
 }
 
 /* Desktop & Responsive Standalone Workspace */
+html:has(.desktop-app),
 body:has(.desktop-app) {
   margin: 0;
   background: #cddce9;
@@ -1120,16 +1121,16 @@ body:has(.desktop-app) {
   max-width: none;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .desktop-app {
     font-size: 15.5px;
   }
   .desktop-app .studio-content {
-    padding: 24px 18px calc(102px + env(safe-area-inset-bottom, 0px));
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 18px calc(102px + env(safe-area-inset-bottom, 0px));
   }
   .desktop-app.public-app .studio-content,
   .desktop-app .studio-content.public-content {
-    padding: 26px 18px calc(52px + env(safe-area-inset-bottom, 0px));
+    padding: calc(26px + env(safe-area-inset-top, 0px)) 18px calc(52px + env(safe-area-inset-bottom, 0px));
   }
   .desktop-app .bottom-nav {
     position: fixed;
