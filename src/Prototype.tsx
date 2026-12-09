@@ -28,11 +28,8 @@ import {
   demo,
   empty,
   newId,
-  api,
-  ApiError,
   upload,
   resolveBackendUrl,
-  setAuthTokens,
   clearAuthTokens,
   extractVideoCoverFile,
   copyTextToClipboard,
@@ -40,6 +37,7 @@ import {
   safeSetSession,
   safeGetLocal,
   safeSetLocal,
+  safeRemoveLocal,
   getWorkItems,
   type Data,
   type Work,
@@ -58,6 +56,56 @@ type User = {
   bio?: string;
   contact?: string;
 };
+
+const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || '1101382130@qq.com').trim().toLowerCase();
+const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'bezalel2026';
+const ADMIN_SYNC_CODE = (import.meta.env.VITE_ADMIN_SYNC_CODE || '888888').trim();
+const ADMIN_SESSION_KEY = 'bezalel-admin-session';
+const ADMIN_PROFILE_KEY = 'bezalel-owner-profile';
+const ADMIN_DATA_KEY = 'bezalel-studio-data';
+
+const DEFAULT_OWNER_USER: User = {
+  id: 'owner',
+  name: '石头影像',
+  email: ADMIN_EMAIL,
+  avatar: '/media/avatar.jpg',
+  tagline: '独立影像创作者 · 导演 / 摄影 / 剪辑',
+  bio: '用影像记录现场，也记录正在发生的故事。',
+  contact: '',
+};
+
+function loadLocalOwnerProfile(): User {
+  const raw = safeGetLocal(ADMIN_PROFILE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && typeof parsed.name === 'string') {
+        return { ...DEFAULT_OWNER_USER, ...parsed, email: ADMIN_EMAIL };
+      }
+    } catch {}
+  }
+  return { ...DEFAULT_OWNER_USER };
+}
+
+function loadLocalStudioState(): { data: Data; version: number } {
+  const raw = safeGetLocal(ADMIN_DATA_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.data && Array.isArray(parsed.data.works)) {
+        return {
+          data: {
+            works: parsed.data.works,
+            projects: Array.isArray(parsed.data.projects) ? parsed.data.projects : [],
+            resources: Array.isArray(parsed.data.resources) ? parsed.data.resources : [],
+          },
+          version: typeof parsed.version === 'number' ? parsed.version : 1,
+        };
+      }
+    } catch {}
+  }
+  return { data: demo, version: 1 };
+}
 
 const stages = ['梗概', '分镜', '剪辑', '发布'];
 const exhibitionViews = ['推荐', '精选', '短片', '摄影', '系列', '项目'] as const;
@@ -236,6 +284,7 @@ export function Studio({
   const [modal, setModal] = useState<string | null>(null);
   const [draft, setDraft] = useState<any>({});
   const [authMode, setAuthMode] = useState<'login' | 'code'>('login');
+  const [authError, setAuthError] = useState('');
   const [library, setLibrary] = useState('灵感');
   const [publicWork, setPublicWork] = useState<any>(null);
   const [publicError, setPublicError] = useState('');
@@ -267,29 +316,28 @@ export function Studio({
     return () => window.clearTimeout(t);
   }, [intro]);
 
-  const applySessionMeta = (r: any) => {
-    if (r?.token || r?.mediaToken) setAuthTokens(r.token, r.mediaToken);
-    if (r?.owner) setOwnerProfile(r.owner);
-    setPublicOrigin(r?.publicOrigin || null);
-    setLanOrigin(r?.lanOrigin || null);
-    if (typeof r?.mpSchemeConfigured === 'boolean') setMpSchemeConfigured(r.mpSchemeConfigured);
-  };
-
   const refresh = async () => {
-    const session = await api('session');
-    applySessionMeta(session);
-    setUser(session.user);
-    if (session.data) {
-      setData(session.data);
-      setVersion(session.version ?? 0);
-    } else if (session.user) {
-      const r = await api('state');
-      setData(r.data || empty);
-      setVersion(r.version ?? 0);
+    const savedProfile = loadLocalOwnerProfile();
+    const savedState = loadLocalStudioState();
+    setOwnerProfile(savedProfile);
+    setData(savedState.data);
+    setVersion(savedState.version);
+    if (safeGetLocal(ADMIN_SESSION_KEY) === '1') {
+      setUser(savedProfile);
     }
   };
 
   useEffect(() => {
+    setPublicOrigin(null);
+    setLanOrigin(null);
+    setMpSchemeConfigured(false);
+
+    const savedProfile = loadLocalOwnerProfile();
+    const savedState = loadLocalStudioState();
+    setOwnerProfile(savedProfile);
+    setData(savedState.data);
+    setVersion(savedState.version);
+
     const url = new URL(location.href);
     if (url.searchParams.get('login') === 'retry') {
       setModal('auth');
@@ -302,62 +350,39 @@ export function Studio({
     if (quickCode) {
       url.searchParams.delete('quick');
       history.replaceState(null, '', url);
-      api('mp/code-login', { method: 'POST', body: JSON.stringify({ code: quickCode }) })
-        .then(async (r) => {
-          applySessionMeta(r);
-          setUser(r.user);
-          setOwnerProfile(r.user);
-          const s = await api('state');
-          setData(s.data || empty);
-          setVersion(s.version ?? 0);
-          notify(`已进入「${r.user.name}」主理人管理模式`);
-        })
-        .catch(async (e) => {
-          notify(e.message || '同步码已过期，已进入访客浏览模式');
-          try {
-            const pub = await api('showcase');
-            if (pub?.owner) setOwnerProfile(pub.owner);
-            setData(pub?.data || empty);
-          } catch {}
-        })
-        .finally(() => setLoaded(true));
+      if (quickCode.trim() === ADMIN_SYNC_CODE) {
+        safeSetLocal(ADMIN_SESSION_KEY, '1');
+        setUser(savedProfile);
+        notify(`已进入「${savedProfile.name}」主理人管理模式`);
+      } else {
+        notify('同步码无效或已过期，已进入访客浏览模式');
+      }
+      setLoaded(true);
       return;
+    }
+
+    if (safeGetLocal(ADMIN_SESSION_KEY) === '1') {
+      setUser(savedProfile);
     }
 
     if (initialPublicId) {
-      api('public/' + encodeURIComponent(initialPublicId))
-        .then(setPublicWork)
-        .catch((e) => setPublicError(e.message || '作品未公开或已撤回'))
-        .finally(() => setLoaded(true));
+      const matched = savedState.data.works.find(
+        (w) =>
+          w.id === initialPublicId ||
+          `${savedProfile.id}-${w.id}` === initialPublicId ||
+          initialPublicId.endsWith('-' + w.id),
+      );
+      if (matched) {
+        setPublicWork({ ...matched, author: savedProfile.name });
+      } else {
+        setPublicError('作品未公开或已撤回');
+      }
+      setLoaded(true);
       return;
     }
 
-    api('session')
-      .then((sess) => {
-        applySessionMeta(sess);
-        setUser(sess.user);
-        if (sess.data) {
-          setData(sess.data);
-          setVersion(sess.version ?? 0);
-        } else {
-          setData(sess.owner ? empty : demo);
-          setVersion(sess.version ?? 0);
-        }
-      })
-      .catch(() => {
-        setData(demo);
-        notify('无法连接服务，当前展示离线预览');
-      })
-      .finally(() => setLoaded(true));
+    setLoaded(true);
   }, []);
-
-  useEffect(() => {
-    if (!user || isPublicMode) return;
-    const timer = window.setInterval(() => {
-      if (!formOpen.current && !busy) refresh().catch(() => {});
-    }, 10000);
-    return () => window.clearInterval(timer);
-  }, [user, busy, isPublicMode]);
 
   const preferredMobileOrigin = () => {
     if (publicOrigin) return publicOrigin;
@@ -375,19 +400,17 @@ export function Studio({
     return { primary, local, hasPublicTunnel: Boolean(publicOrigin), hasUpgrade: primary !== local };
   };
 
-  const openConnectModal = async () => {
+  const openConnectModal = () => {
     onNavigate();
+    if (user) {
+      setQuickInfo({
+        code: ADMIN_SYNC_CODE,
+        magicUrl: `${preferredMobileOrigin()}/?quick=${encodeURIComponent(ADMIN_SYNC_CODE)}`,
+      });
+    } else {
+      setQuickInfo(null);
+    }
     setModal('connect');
-    try {
-      const sess = await api('session');
-      applySessionMeta(sess);
-      if (sess.user) {
-        const q = await api('mp/quick-code', { method: 'POST', body: '{}' });
-        setQuickInfo({ code: q.code, magicUrl: q.magicUrl });
-      } else {
-        setQuickInfo(null);
-      }
-    } catch {}
   };
 
   const jumpToView = (v: ExhibitionView) => {
@@ -404,6 +427,7 @@ export function Studio({
     setSideDrawer('none');
     if (name === 'auth') {
       setAuthMode('login');
+      setAuthError('');
       setDraft({ name: '石头影像', email: '', password: '', code: '', ...value });
     } else {
       setDraft({ ...value });
@@ -425,6 +449,7 @@ export function Studio({
   const close = () => {
     onNavigate();
     pendingIntentRef.current = null;
+    setAuthError('');
     setModal(null);
   };
 
@@ -438,17 +463,10 @@ export function Studio({
   };
 
   const commit = async (next: Data) => {
-    try {
-      const r = await api('state', { method: 'PUT', body: JSON.stringify({ data: next, version }) });
-      setData(next);
-      setVersion(r.version);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && e.payload) {
-        if (e.payload.data) setData(e.payload.data);
-        if (typeof e.payload.version === 'number') setVersion(e.payload.version);
-      }
-      throw e;
-    }
+    const nextVersion = version + 1;
+    safeSetLocal(ADMIN_DATA_KEY, JSON.stringify({ data: next, version: nextVersion }));
+    setData(next);
+    setVersion(nextVersion);
   };
 
   const perform = async (fn: () => Promise<void>) => {
@@ -560,35 +578,34 @@ export function Studio({
 
   const publish = (w: Work, withdraw = false) =>
     perform(async () => {
-      try {
-        const result = await api('publish', {
-          method: 'POST',
-          body: JSON.stringify({ id: w.id, withdraw, version }),
+      if (!w.title || !w.media) {
+        throw Error('作品标题或媒体文件不完整，请先完善后再发布');
+      }
+      const ownerId = user?.id || 'owner';
+      const pubUrl = '/?public=' + encodeURIComponent(`${ownerId}-${w.id}`);
+      const updatedWork: Work = { ...w };
+      if (withdraw) {
+        delete updatedWork.published;
+      } else {
+        updatedWork.published = pubUrl;
+      }
+      const nextWorks = data.works.map((item) => (item.id === w.id ? updatedWork : item));
+      await commit({ ...data, works: nextWorks });
+      setWorkId(w.id);
+      if (withdraw) {
+        close();
+        notify('已撤回公开分享链接');
+      } else {
+        const urls = buildShareUrls(pubUrl);
+        const copied = await copyTextToClipboard(urls.primary);
+        open('share', {
+          url: urls.primary,
+          localUrl: urls.local,
+          hasPublicTunnel: urls.hasPublicTunnel,
+          hasUpgrade: urls.hasUpgrade,
+          title: updatedWork.title,
         });
-        setData(result.data);
-        setVersion(result.version);
-        setWorkId(result.work?.id || w.id);
-        if (withdraw) {
-          close();
-          notify('已撤回公开分享链接');
-        } else {
-          const urls = buildShareUrls(result.url);
-          const copied = await copyTextToClipboard(urls.primary);
-          open('share', {
-            url: urls.primary,
-            localUrl: urls.local,
-            hasPublicTunnel: urls.hasPublicTunnel,
-            hasUpgrade: urls.hasUpgrade,
-            title: result.work?.title || w.title,
-          });
-          notify(copied ? '作品已发布，分享链接已自动复制' : '作品已发布，可扫码或复制分享');
-        }
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 409 && e.payload) {
-          if (e.payload.data) setData(e.payload.data);
-          if (typeof e.payload.version === 'number') setVersion(e.payload.version);
-        }
-        throw e;
+        notify(copied ? '作品已发布，分享链接已自动复制' : '作品已发布，可扫码或复制分享');
       }
     });
 
@@ -720,6 +737,9 @@ export function Studio({
           onBlur={handleInputBlur}
           onChange={(e: any) => {
             const val = e.target.value;
+            if (authError && (key === 'email' || key === 'password' || key === 'code')) {
+              setAuthError('');
+            }
             setDraft((d: any) => ({ ...d, [key]: val }));
           }}
           required={['title', 'email', 'password', 'code'].includes(key)}
@@ -949,50 +969,62 @@ export function Studio({
     </svg>
   );
 
-  const submitAuthForm = () =>
-    perform(async () => {
-      const r =
-        authMode === 'code'
-          ? await api('mp/code-login', { method: 'POST', body: JSON.stringify({ code: draft.code }) })
-          : await api(authMode, { method: 'POST', body: JSON.stringify(draft) });
-      applySessionMeta(r);
-      setUser(r.user);
-      setOwnerProfile(r.user);
-      const s = await api('state');
-      setData(s.data || empty);
-      setVersion(s.version ?? 0);
-      setWorkId(null);
-      setProjectId(null);
-      const pending = pendingIntentRef.current;
-      pendingIntentRef.current = null;
-      if (pending === 'upload-work') {
-        open('work', {
-          title: '',
-          category: '短片',
-          role: '',
-          description: '',
-          cover: '',
-          media: '',
-          type: '',
-          projectId: '',
-        });
-        notify('登录成功，现在可以上传你的作品');
-      } else {
-        close();
-        notify(`欢迎回到「${r.user.name}」`);
+  const submitAuthForm = () => {
+    onNavigate();
+    if (authMode === 'code') {
+      const inputCode = String(draft.code || '').replace(/\s+/g, '');
+      if (!/^\d{6}$/.test(inputCode)) {
+        setAuthError('请输入 6 位数字同步码');
+        return;
       }
-    });
+      if (inputCode !== ADMIN_SYNC_CODE) {
+        setAuthError('6 位同步码错误，请核对后重试');
+        return;
+      }
+    } else {
+      const inputEmail = String(draft.email || '').trim().toLowerCase();
+      const inputPassword = String(draft.password || '');
+      if (!inputEmail || !inputPassword) {
+        setAuthError('请输入主理人邮箱和管理密码');
+        return;
+      }
+      if (inputEmail !== ADMIN_EMAIL || inputPassword !== ADMIN_PASSWORD) {
+        setAuthError('邮箱或密码错误');
+        return;
+      }
+    }
 
-  const jumpToMiniProgram = () =>
-    perform(async () => {
-      const r = await api('mp/scheme', { method: 'POST', body: '{}' });
-      if (r.configured && r.openlink) {
-        location.assign(r.openlink);
-      } else {
-        openConnectModal();
-        notify('可扫码直连或在 Safari 点「分享 → 添加到主屏幕」全屏运行');
-      }
-    });
+    setAuthError('');
+    const owner = loadLocalOwnerProfile();
+    safeSetLocal(ADMIN_SESSION_KEY, '1');
+    setUser(owner);
+    setOwnerProfile(owner);
+    setWorkId(null);
+    setProjectId(null);
+    const pending = pendingIntentRef.current;
+    pendingIntentRef.current = null;
+    if (pending === 'upload-work') {
+      open('work', {
+        title: '',
+        category: '短片',
+        role: '',
+        description: '',
+        cover: '',
+        media: '',
+        type: '',
+        projectId: '',
+      });
+      notify('登录成功，现在可以上传你的作品');
+    } else {
+      close();
+      notify(`已进入「${owner.name}」主理人管理模式`);
+    }
+  };
+
+  const jumpToMiniProgram = () => {
+    openConnectModal();
+    notify('可扫码直连或在 Safari 点「分享 → 添加到主屏幕」全屏运行');
+  };
 
   const activeIdentity = user || ownerProfile;
   const avatarSrc = activeIdentity?.avatar ? resolveBackendUrl(activeIdentity.avatar) : '/media/avatar.jpg';
@@ -1629,17 +1661,18 @@ export function Studio({
             perform(async () => {
               const name = String(draft.name || '').trim();
               if (!name || [...name].length > 40) throw Error('名称请输入1至40个字符');
-              const r = await api('profile', {
-                method: 'PATCH',
-                body: JSON.stringify({
-                  name,
-                  avatar: draft.avatar || user?.avatar || '/media/avatar.jpg',
-                  tagline: String(draft.tagline || '').trim(),
-                  bio: String(draft.bio || '').trim(),
-                  contact: String(draft.contact || '').trim(),
-                }),
-              });
-              setUser(r.user);
+              const updatedUser: User = {
+                id: user?.id || 'owner',
+                email: user?.email || ADMIN_EMAIL,
+                name,
+                avatar: draft.avatar || user?.avatar || '/media/avatar.jpg',
+                tagline: String(draft.tagline || '').trim(),
+                bio: String(draft.bio || '').trim(),
+                contact: String(draft.contact || '').trim(),
+              };
+              safeSetLocal(ADMIN_PROFILE_KEY, JSON.stringify(updatedUser));
+              setUser(updatedUser);
+              setOwnerProfile(updatedUser);
               close();
               notify('个人简介已保存');
             })
@@ -2007,15 +2040,15 @@ export function Studio({
                         onClick={() =>
                           perform(async () => {
                             await refresh();
-                            notify('已同步最新作品与项目');
+                            notify('已刷新本地保存的作品与项目数据');
                           })
                         }
                       >
                         <CheckIcon className="accent" />
                         <span>
-                          立即同步云端数据
+                          同步本地存储数据
                           <small>
-                            {user?.email} · 版本 {version}
+                            {user?.email} · 本地版本 {version}
                           </small>
                         </span>
                         <ArrowRightIcon />
@@ -2023,20 +2056,15 @@ export function Studio({
                       <button
                         type="button"
                         className="list-row danger"
-                        onClick={() =>
-                          perform(async () => {
-                            await api('logout', { method: 'POST' });
-                            clearAuthTokens();
-                            setUser(null);
-                            setQuickInfo(null);
-                            const sess = await api('session').catch(() => null);
-                            if (sess?.owner) setOwnerProfile(sess.owner);
-                            if (sess?.data) setData(sess.data);
-                            setVersion(sess?.version ?? 0);
-                            setSideDrawer('none');
-                            notify('已退出管理模式，当前为访客浏览视角');
-                          })
-                        }
+                        onClick={() => {
+                          onNavigate();
+                          safeRemoveLocal(ADMIN_SESSION_KEY);
+                          clearAuthTokens();
+                          setUser(null);
+                          setQuickInfo(null);
+                          setSideDrawer('none');
+                          notify('已退出管理模式，当前为访客浏览视角');
+                        }}
                       >
                         <ExitIcon />
                         <span>退出管理模式（预览访客视角）</span>
@@ -2218,6 +2246,7 @@ export function Studio({
                         className={authMode === m ? 'selected' : ''}
                         onClick={() => {
                           onNavigate();
+                          setAuthError('');
                           setAuthMode(m);
                         }}
                       >
@@ -2227,18 +2256,24 @@ export function Studio({
                   </div>
                   <form
                     id="studio-auth-form"
+                    noValidate
                     onSubmit={(e) => {
                       e.preventDefault();
                       submitAuthForm();
                     }}
                   >
                     {authMode === 'code' ? (
-                      textField('6位跨端免密同步码', 'code', false, 'tel', '在已登录电脑端「我的 → 手机扫码」查看')
+                      textField('6位跨端免密同步码', 'code', false, 'tel', '请输入 6 位同步码（演示默认：888888）')
                     ) : (
                       <>
-                        {textField('主理人邮箱', 'email', false, 'email', '输入主理人邮箱')}
+                        {textField('主理人邮箱', 'email', false, 'email', '请输入主理人邮箱')}
                         {textField('密码', 'password', false, 'password', '请输入管理密码')}
                       </>
+                    )}
+                    {authError && (
+                      <p className="auth-error-msg" role="alert">
+                        {authError}
+                      </p>
                     )}
                   </form>
                 </>

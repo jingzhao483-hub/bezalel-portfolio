@@ -326,42 +326,24 @@ export function upload(
     return Promise.reject(new Error('所选文件为空，请重新选择'));
   }
   const mime = inferFileMime(file);
-  const endpoint = (resolvedApiBase || '') + '/api/upload';
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', endpoint);
-    xhr.withCredentials = true;
-    xhr.setRequestHeader('Content-Type', mime);
-    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'media'));
-    if (memoryToken) {
-      xhr.setRequestHeader('Authorization', 'Bearer ' + memoryToken);
-    }
-    if (xhr.upload && onProgress) {
-      xhr.upload.onprogress = (ev) => {
+  if (mime.startsWith('image/') && file.size <= 2.5 * 1024 * 1024 && typeof FileReader !== 'undefined') {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onprogress = (ev) => {
         if (ev.lengthComputable && ev.total > 0) {
-          onProgress(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+          onProgress?.(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
         }
       };
-    }
-    xhr.onload = () => {
-      let payload: any = null;
-      try {
-        payload = xhr.responseText ? JSON.parse(xhr.responseText) : {};
-      } catch {
-        reject(new Error('上传响应异常，请重试'));
-        return;
-      }
-      if (xhr.status >= 200 && xhr.status < 300) {
+      reader.onload = () => {
         onProgress?.(100);
-        resolve(payload);
-      } else {
-        reject(new ApiError(payload?.error || '上传失败，请检查文件格式后重试', xhr.status, payload));
-      }
-    };
-    xhr.onerror = () => reject(new Error('上传中断，请检查网络连接后重试'));
-    xhr.ontimeout = () => reject(new Error('上传超时，请重试'));
-    xhr.send(file);
-  });
+        resolve({ url: String(reader.result || ''), type: mime });
+      };
+      reader.onerror = () => reject(new Error('读取本地文件失败，请重新选择'));
+      reader.readAsDataURL(file);
+    });
+  }
+  onProgress?.(100);
+  return Promise.resolve({ url: URL.createObjectURL(file), type: mime });
 }
 
 export function extractVideoCoverFile(videoFile: File): Promise<File | null> {
