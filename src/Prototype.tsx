@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { MobileScroll, KeyboardInput, KeyboardTextarea, useKeyboard, useKeyboardInsets } from './mobile';
 import {
+  HomeIcon,
   ArchiveIcon,
   VideoIcon,
   PersonIcon,
@@ -14,7 +15,6 @@ import {
   Cross2Icon,
   CheckIcon,
   ImageIcon,
-  SpeakerLoudIcon,
   BookmarkIcon,
   ExitIcon,
   CopyIcon,
@@ -108,8 +108,11 @@ function loadLocalStudioState(): { data: Data; version: number } {
 }
 
 const stages = ['梗概', '分镜', '剪辑', '发布'];
-const exhibitionViews = ['推荐', '精选', '短片', '摄影', '系列', '项目'] as const;
-type ExhibitionView = (typeof exhibitionViews)[number];
+const homeCategories = ['推荐', '短片', '摄影'] as const;
+type HomeCategory = (typeof homeCategories)[number];
+const searchFilterTags = ['全部', '短片', '摄影', '系列', '项目'] as const;
+type SearchFilterTag = (typeof searchFilterTags)[number];
+type MainTab = 'home' | 'search' | 'mine';
 const themes = [
   { id: 'mist-blue', name: '晴空雾蓝', swatch: 'linear-gradient(135deg, #dfeaf4, #b5cbe0)' },
   { id: 'warm-ivory', name: '素宣暖白', swatch: 'linear-gradient(135deg, #f8f6f1, #e4ded3)' },
@@ -257,9 +260,9 @@ export function Studio({
   const initialWorkParam =
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('work') : null;
 
-  const [viewFilter, setViewFilter] = useState<ExhibitionView>('推荐');
-  const [sideDrawer, setSideDrawer] = useState<'none' | 'settings' | 'mine'>('none');
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [homeCategory, setHomeCategory] = useState<HomeCategory>('推荐');
+  const [searchTag, setSearchTag] = useState<SearchFilterTag>('全部');
   const [data, setData] = useState<Data>(empty);
   const [user, setUser] = useState<User | null>(null);
   const [ownerProfile, setOwnerProfile] = useState<Omit<User, 'email'> | null>(null);
@@ -413,18 +416,15 @@ export function Studio({
     setModal('connect');
   };
 
-  const jumpToView = (v: ExhibitionView) => {
+  const switchTab = (tab: MainTab) => {
     onNavigate();
-    setViewFilter(v);
+    setActiveTab(tab);
     setWorkId(null);
     setProjectId(null);
-    setSideDrawer('none');
-    setSearch('');
   };
 
   const open = (name: string, value: any = {}) => {
     onNavigate();
-    setSideDrawer('none');
     if (name === 'auth') {
       setAuthMode('login');
       setAuthError('');
@@ -546,7 +546,6 @@ export function Studio({
         : [p, ...data.projects];
       await commit({ ...data, projects: nextProjects });
       setProjectId(p.id);
-      setViewFilter('项目');
       close();
       notify('项目已保存');
     });
@@ -1035,30 +1034,52 @@ export function Studio({
   const publishedCount = data.works.filter((w) => w.published).length;
 
   const q = search.trim().toLowerCase();
-  const filteredWorks = data.works.filter((w) => {
-    const matchQ =
-      !q ||
+  const homeWorks = data.works.filter((w) => {
+    if (homeCategory === '推荐') return true;
+    if (homeCategory === '短片') return w.category === '短片';
+    return w.category === '摄影' || w.category === '系列';
+  });
+  const searchMatchedWorks = data.works.filter((w) => {
+    if (searchTag === '项目') return false;
+    const matchTag = searchTag === '全部' || w.category === searchTag;
+    if (!matchTag) return false;
+    if (!q) return true;
+    return (
       w.title.toLowerCase().includes(q) ||
       (w.role || '').toLowerCase().includes(q) ||
       (w.description || '').toLowerCase().includes(q) ||
-      w.category.toLowerCase().includes(q);
-    if (q) return matchQ;
-    if (viewFilter === '项目') return false;
-    if (viewFilter === '推荐' || viewFilter === '精选') return true;
-    return w.category === viewFilter;
+      w.category.toLowerCase().includes(q)
+    );
   });
-  const filteredProjects = data.projects.filter((p) => {
-    const matchQ = !q || p.title.toLowerCase().includes(q) || (p.synopsis || '').toLowerCase().includes(q);
-    if (q) return matchQ;
-    return viewFilter === '项目';
+  const searchMatchedProjects = data.projects.filter((p) => {
+    if (searchTag !== '全部' && searchTag !== '项目') return false;
+    if (!q) return searchTag === '项目';
+    return p.title.toLowerCase().includes(q) || (p.synopsis || '').toLowerCase().includes(q);
   });
 
   const SearchInput: any = mobile ? KeyboardInput : 'input';
-  const heroWork = data.works[0] || null;
-  const recentWorks = data.works.slice(1, 5);
-  const curatedWorks = data.works.some((w) => w.published)
-    ? data.works.filter((w) => w.published)
-    : data.works;
+
+  const renderWorkCard = (w: Work) => (
+    <button
+      className="work-tile v2-work-card"
+      key={w.id}
+      type="button"
+      onClick={() => {
+        onNavigate();
+        setWorkId(w.id);
+      }}
+    >
+      {tileThumb(w)}
+      <div className="v2-card-body">
+        <strong>{w.title}</strong>
+        <div className="v2-card-meta">
+          <img className="v2-card-avatar" src={avatarSrc} alt="" />
+          <small>{[w.role || studioName, w.category].filter(Boolean).join(' · ')}</small>
+        </div>
+      </div>
+      {isOwner && w.published && <span className="status">已发布</span>}
+    </button>
+  );
 
   const content = publicWork ? (
     <article className="public-exhibition">
@@ -1298,306 +1319,268 @@ export function Studio({
         </>
       )}
     </>
-  ) : (
-    <>
-      <header className="brand">
+  ) : activeTab === 'search' ? (
+    <section className="v2-page v2-search-page">
+      <header className="v2-topbar">
+        <h1 className="v2-page-title">搜索</h1>
         <button
           type="button"
-          className="studio-signature"
-          aria-label="返回展厅首页"
-          onClick={() => jumpToView('推荐')}
+          className="v2-settings-btn"
+          aria-label="打开设置"
+          onClick={() => open('settings')}
         >
-          <span className="brand-wordmark">{wordmark}</span>
+          <GearIcon />
         </button>
-        <div className="brand-tools">
-          <button
-            type="button"
-            className={'tool-icon-btn' + (searchOpen || search ? ' active' : '')}
-            aria-label="搜索作品或项目"
-            onClick={() => {
-              onNavigate();
-              setSearchOpen((v) => !v);
-            }}
-          >
-            <MagnifyingGlassIcon />
-          </button>
-          {isOwner && (
-            <button type="button" className="upload-pill" aria-label="上传作品" onClick={() => workForm()}>
-              <UploadIcon />
-              <span>上传</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className={'tool-icon-btn' + (sideDrawer === 'settings' ? ' active' : '')}
-            aria-label="打开设置"
-            onClick={() => {
-              onNavigate();
-              setSideDrawer((d) => (d === 'settings' ? 'none' : 'settings'));
-            }}
-          >
-            <GearIcon />
-          </button>
-        </div>
       </header>
 
-      <div className="home-intro exhibition-intro">
-        <div>
-          <h1>{studioName}</h1>
-          <p className="muted">{studioTagline}</p>
-        </div>
-        <span className="exhibition-counter">
-          {data.works.length} 作品 · {data.projects.length} 项目
-        </span>
-      </div>
-
-      {(searchOpen || search) && (
-        <div className="search-box">
-          <MagnifyingGlassIcon />
-          <SearchInput
-            type="search"
-            placeholder="搜索作品标题、角色或项目…"
-            value={search}
-            onFocus={handleInputFocus}
-            onBlur={handleInputBlur}
-            onChange={(e: any) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button type="button" aria-label="清除搜索" onClick={() => setSearch('')}>
-              <Cross2Icon />
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="category-bar-row exhibition-nav-row">
-        <div className="category-tabs" role="tablist" aria-label="展厅作品与项目分类">
-          {exhibitionViews.map((x) => (
-            <button
-              key={x}
-              type="button"
-              role="tab"
-              aria-selected={!q && viewFilter === x}
-              className={!q && viewFilter === x ? 'selected' : ''}
-              onClick={() => {
-                setSearch('');
-                setViewFilter(x);
-              }}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-        {viewFilter !== '项目' && viewFilter !== '精选' && (
-          <button
-            type="button"
-            className="layout-toggle"
-            aria-label="切换双列与大图视图"
-            onClick={() => setWorksLayout((m) => (m === 'grid' ? 'cinema' : 'grid'))}
-          >
-            {worksLayout === 'grid' ? '大图' : '双列'}
+      <div className="search-box v2-search-input">
+        <MagnifyingGlassIcon />
+        <SearchInput
+          type="search"
+          placeholder="搜索作品标题、主创职责或项目…"
+          value={search}
+          onFocus={handleInputFocus}
+          onBlur={handleInputBlur}
+          onChange={(e: any) => setSearch(e.target.value)}
+        />
+        {search && (
+          <button type="button" aria-label="清除搜索" onClick={() => setSearch('')}>
+            <Cross2Icon />
           </button>
         )}
       </div>
 
-      {q ? (
-        <>
-          {filteredWorks.length > 0 && (
-            <div className={'works-grid ' + (worksLayout === 'cinema' ? 'cinema-mode' : '')}>
-              {filteredWorks.map((w) => (
+      <div className="v2-filter-chips" role="tablist" aria-label="搜索分类筛选">
+        {searchFilterTags.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            role="tab"
+            aria-selected={searchTag === tag}
+            className={'v2-chip' + (searchTag === tag ? ' active' : '')}
+            onClick={() => setSearchTag(tag)}
+          >
+            {tag}
+          </button>
+        ))}
+      </div>
+
+      {searchMatchedWorks.length > 0 && (
+        <div className={'works-grid v2-works-grid ' + (worksLayout === 'cinema' ? 'cinema-mode' : '')}>
+          {searchMatchedWorks.map(renderWorkCard)}
+        </div>
+      )}
+
+      {searchMatchedProjects.length > 0 && (
+        <section className={searchMatchedWorks.length > 0 ? 'v2-sub-section' : ''}>
+          <div className="v2-section-title">创作项目</div>
+          <div className="v2-list-stack">{searchMatchedProjects.map(projectRow)}</div>
+        </section>
+      )}
+
+      {searchMatchedWorks.length === 0 &&
+        searchMatchedProjects.length === 0 &&
+        emptyState(
+          '未找到匹配作品',
+          '尝试更换关键词或切换分类标签。',
+          q || searchTag !== '全部'
+            ? () => {
+                setSearch('');
+                setSearchTag('全部');
+              }
+            : undefined,
+          '重置筛选',
+        )}
+    </section>
+  ) : activeTab === 'mine' ? (
+    <section className="v2-page v2-mine-page">
+      <header className="v2-topbar">
+        <h1 className="v2-page-title">我的</h1>
+        <button
+          type="button"
+          className="v2-settings-btn"
+          aria-label="打开设置"
+          onClick={() => open('settings')}
+        >
+          <GearIcon />
+        </button>
+      </header>
+
+      <section className="v2-profile-card">
+        <div className="v2-profile-main">
+          {isOwner ? (
+            <button type="button" className="avatar-btn" aria-label="编辑头像与简介" onClick={openProfileEditor}>
+              <img src={avatarSrc} alt={studioName} />
+            </button>
+          ) : (
+            <div className="avatar-btn">
+              <img src={avatarSrc} alt={studioName} />
+            </div>
+          )}
+          <div className="v2-profile-info">
+            <div className="v2-profile-name-row">
+              <h2>{studioName}</h2>
+              {isOwner && <span className="v2-owner-badge">主理人模式</span>}
+            </div>
+            <p className="muted">{studioTagline}</p>
+          </div>
+        </div>
+        <p className="v2-profile-bio">{studioBio}</p>
+        {studioContact && <p className="v2-profile-contact">合作联系：{studioContact}</p>}
+
+        <div className="v2-profile-bar">
+          <div className="v2-stats">
+            <span>
+              <strong>{data.works.length}</strong> 作品
+            </span>
+            <span>
+              <strong>{data.projects.length}</strong> 项目
+            </span>
+            {isOwner && (
+              <span>
+                <strong>{publishedCount}</strong> 已发布
+              </span>
+            )}
+          </div>
+          <div className="v2-profile-actions">
+            {isOwner && (
+              <button type="button" className="v2-ghost-btn" onClick={openProfileEditor}>
+                <Pencil1Icon />
+                <span>编辑名片</span>
+              </button>
+            )}
+            <button type="button" className="v2-ghost-btn primary-tint" onClick={() => share('/', studioName)}>
+              <Share1Icon />
+              <span>分享展厅</span>
+            </button>
+          </div>
+        </div>
+
+        {isOwner && (
+          <div className="v2-owner-quickbar">
+            <button type="button" className="v2-quick-btn solid" onClick={() => workForm()}>
+              <UploadIcon />
+              <span>上传作品</span>
+            </button>
+            <button
+              type="button"
+              className="v2-quick-btn"
+              onClick={() => open('project', { title: '', synopsis: '', stage: '梗概' })}
+            >
+              <PlusIcon />
+              <span>新建项目</span>
+            </button>
+            <button
+              type="button"
+              className="v2-quick-btn"
+              onClick={() => {
+                setLibrary('灵感');
+                open('library');
+              }}
+            >
+              <BookmarkIcon />
+              <span>资料库</span>
+            </button>
+            <button type="button" className="v2-quick-btn" onClick={openConnectModal}>
+              <MobileIcon />
+              <span>扫码同步</span>
+            </button>
+          </div>
+        )}
+      </section>
+
+      {data.projects.length > 0 && (
+        <section className="v2-sub-section">
+          <div className="v2-section-title">项目与分镜直达</div>
+          <div className="v2-list-stack">{data.projects.map(projectRow)}</div>
+        </section>
+      )}
+
+      {data.works.length > 0 && (
+        <section className="v2-sub-section">
+          <div className="v2-section-title">全部作品直达</div>
+          <div className="v2-jump-list">
+            {data.works.map((w) => {
+              const preview = w.cover || (w.type?.startsWith('image/') ? w.media : '');
+              return (
                 <button
-                  className="work-tile"
                   key={w.id}
+                  type="button"
+                  className="v2-jump-row"
                   onClick={() => {
                     onNavigate();
+                    setProjectId(null);
                     setWorkId(w.id);
                   }}
                 >
-                  {tileThumb(w)}
-                  <strong>{w.title}</strong>
-                  <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
-                  {isOwner && w.published && <span className="status">已发布</span>}
-                </button>
-              ))}
-            </div>
-          )}
-          {filteredProjects.length > 0 && (
-            <section className={filteredWorks.length > 0 ? 'home-section' : ''}>
-              <div className="heading-row section-head">
-                <h2>匹配项目</h2>
-              </div>
-              {filteredProjects.map(projectRow)}
-            </section>
-          )}
-          {filteredWorks.length === 0 &&
-            filteredProjects.length === 0 &&
-            emptyState('没有找到匹配内容', '试试更换关键词，或清空搜索返回全部展映。', () => setSearch(''), '清空搜索')}
-        </>
-      ) : viewFilter === '推荐' ? (
-        <>
-          {heroWork ? (
-            <button
-              className="hero-showcase"
-              onClick={() => {
-                onNavigate();
-                setWorkId(heroWork.id);
-              }}
-            >
-              <div className="hero-media">
-                {tileThumb(heroWork)}
-                <span className="hero-tag">
-                  {heroWork.type?.startsWith('video/') ? '精选短片' : heroWork.category}
-                  {isOwner && heroWork.published ? ' · 已发布' : ''}
-                </span>
-              </div>
-              <div className="hero-meta">
-                <strong>{heroWork.title}</strong>
-                <small>{[heroWork.category, heroWork.role].filter(Boolean).join(' · ') || '最新作品'}</small>
-              </div>
-            </button>
-          ) : (
-            emptyState(
-              isOwner ? '发布你的第一部作品' : '作品筹备中',
-              isOwner ? '上传短片、摄影或系列创作，构建你的极简展映主页。' : '最新影像作品即将上线。',
-              isOwner ? () => workForm() : undefined,
-              '上传作品',
-            )
-          )}
-
-          {recentWorks.length > 0 && (
-            <section className="home-section">
-              <div className="heading-row section-head">
-                <h2>最新作品</h2>
-                <button type="button" className="accent text-link" onClick={() => setViewFilter('精选')}>
-                  影院展映 <ArrowRightIcon />
-                </button>
-              </div>
-              <div className={'works-grid ' + (worksLayout === 'cinema' ? 'cinema-mode' : '')}>
-                {recentWorks.map((w) => (
-                  <button
-                    className="work-tile"
-                    key={w.id}
-                    onClick={() => {
-                      onNavigate();
-                      setWorkId(w.id);
-                    }}
-                  >
-                    {tileThumb(w)}
+                  {preview ? (
+                    <img className="v2-jump-thumb" src={resolveBackendUrl(preview)} alt="" loading="lazy" />
+                  ) : (
+                    <span className="v2-jump-icon">
+                      <VideoIcon />
+                    </span>
+                  )}
+                  <span className="v2-jump-meta">
                     <strong>{w.title}</strong>
                     <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
-                    {isOwner && w.published && <span className="status">已发布</span>}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
+                  </span>
+                  <ChevronRightIcon />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </section>
+  ) : (
+    <section className="v2-page v2-home-page">
+      <header className="v2-topbar">
+        <button
+          type="button"
+          className="studio-signature"
+          aria-label="Bezalel 首页"
+          onClick={() => setHomeCategory('推荐')}
+        >
+          <span className="brand-wordmark">{wordmark}</span>
+        </button>
+        <button
+          type="button"
+          className="v2-settings-btn"
+          aria-label="打开设置"
+          onClick={() => open('settings')}
+        >
+          <GearIcon />
+        </button>
+      </header>
 
-          {(data.projects.length > 0 || isOwner) && (
-            <section className="home-section">
-              <div className="heading-row section-head">
-                <h2>进行中的项目</h2>
-                <button type="button" className="accent text-link" onClick={() => setViewFilter('项目')}>
-                  全部项目 <ArrowRightIcon />
-                </button>
-              </div>
-              {data.projects.slice(0, 3).map(projectRow)}
-              {!data.projects.length && isOwner && (
-                <button
-                  className="list-row"
-                  onClick={() => {
-                    if (requireLogin()) open('project', { title: '', synopsis: '', stage: '梗概' });
-                  }}
-                >
-                  <PlusIcon />
-                  <span>创建新项目档案</span>
-                </button>
-              )}
-            </section>
-          )}
-        </>
-      ) : viewFilter === '精选' ? (
-        <section className="curated-feed">
-          {curatedWorks.length > 0 ? (
-            curatedWorks.map((w) => (
-              <button
-                className="hero-showcase curated-card"
-                key={w.id}
-                onClick={() => {
-                  onNavigate();
-                  setWorkId(w.id);
-                }}
-              >
-                <div className="hero-media">
-                  {tileThumb(w)}
-                  <span className="hero-tag">{w.published ? '精选展映' : w.category}</span>
-                </div>
-                <div className="hero-meta">
-                  <strong>{w.title}</strong>
-                  <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
-                  {w.description && <p className="curated-desc">{w.description}</p>}
-                </div>
-              </button>
-            ))
-          ) : (
-            emptyState(
-              '还没有精选作品',
-              isOwner ? '上传并发布你的代表作，即可在此以影院大图形式展映。' : '精选代表作整理中。',
-              isOwner ? () => workForm() : undefined,
-              '上传作品',
-            )
-          )}
-        </section>
-      ) : viewFilter === '项目' ? (
-        <section>
-          {isOwner && (
-            <div className="heading-row section-head">
-              <h2>全部项目档案</h2>
-              <button
-                type="button"
-                className="ghost-pill"
-                onClick={() => open('project', { title: '', synopsis: '', stage: '梗概' })}
-              >
-                <PlusIcon />
-                <span>新建项目</span>
-              </button>
-            </div>
-          )}
-          {filteredProjects.length > 0
-            ? filteredProjects.map(projectRow)
-            : emptyState(
-                '暂无创作项目',
-                isOwner ? '把梗概、分镜、剪辑与发布整理在一个项目档案中。' : '最新创作项目筹备中。',
-                isOwner ? () => open('project', { title: '', synopsis: '', stage: '梗概' }) : undefined,
-                '新建项目',
-              )}
-        </section>
-      ) : filteredWorks.length > 0 ? (
-        <div className={'works-grid ' + (worksLayout === 'cinema' ? 'cinema-mode' : '')}>
-          {filteredWorks.map((w) => (
-            <button
-              className="work-tile"
-              key={w.id}
-              onClick={() => {
-                onNavigate();
-                setWorkId(w.id);
-              }}
-            >
-              {tileThumb(w)}
-              <strong>{w.title}</strong>
-              <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
-              {isOwner && w.published && <span className="status">已发布</span>}
-            </button>
-          ))}
+      <nav className="v2-cat-nav" role="tablist" aria-label="作品分类切换">
+        {homeCategories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            role="tab"
+            aria-selected={homeCategory === cat}
+            className={'v2-cat-tab' + (homeCategory === cat ? ' active' : '')}
+            onClick={() => setHomeCategory(cat)}
+          >
+            <span>{cat}</span>
+          </button>
+        ))}
+      </nav>
+
+      {homeWorks.length > 0 ? (
+        <div className={'works-grid v2-works-grid ' + (worksLayout === 'cinema' ? 'cinema-mode' : '')}>
+          {homeWorks.map(renderWorkCard)}
         </div>
       ) : (
         emptyState(
-          `当前「${viewFilter}」分类暂无作品`,
-          isOwner ? '点击右上角上传按钮添加作品。' : '可切换至其他分类浏览更多作品。',
+          `暂无「${homeCategory}」作品`,
+          isOwner ? '可在「我的」页面上传新作品。' : '切换至其他分类浏览更多作品。',
           isOwner ? () => workForm() : undefined,
           '上传作品',
         )
       )}
-    </>
+    </section>
   );
 
   const scrollContent = (
@@ -1613,6 +1596,7 @@ export function Studio({
   );
 
   const modalTitleMap: Record<string, string> = {
+    settings: '偏好与管理设置',
     library: library === '声音' ? '音乐音效库' : '创意灵感库',
     profile: '编辑个人简介',
     auth: '主理人管理验证',
@@ -1716,375 +1700,85 @@ export function Studio({
     >
       <div className="studio-scroll">{mobile ? <MobileScroll>{scrollContent}</MobileScroll> : scrollContent}</div>
       {!isPublicMode && (
-        <button
-          type="button"
-          className={'mine-dock-pill' + (sideDrawer === 'mine' ? ' active' : '')}
-          aria-label="打开我的与作品项目导览"
-          onClick={() => {
-            onNavigate();
-            setSideDrawer((d) => (d === 'mine' ? 'none' : 'mine'));
-          }}
-        >
-          <img src={avatarSrc} alt={studioName} />
-          <span className="mine-dock-text">
-            <strong>我的</strong>
-            <small>作品 · 项目</small>
-          </span>
-          <ChevronRightIcon />
-        </button>
-      )}
-      {!isPublicMode && sideDrawer !== 'none' && (
-        <div
-          className={'drawer-backdrop ' + (sideDrawer === 'mine' ? 'align-left' : 'align-right')}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSideDrawer('none');
-          }}
-        >
-          {sideDrawer === 'mine' ? (
-            <aside className="side-drawer drawer-left" role="dialog" aria-modal="true" aria-label="我的与作品项目导览">
-              <div className="drawer-head">
-                <span className="eyebrow" style={{ margin: 0 }}>
-                  我的 · 作品与项目导览
-                </span>
-                <button type="button" aria-label="关闭导览" onClick={() => setSideDrawer('none')}>
-                  <Cross2Icon />
-                </button>
-              </div>
-              <div className="drawer-body">
-                <section className="drawer-profile-card">
-                  <div className="profile-card-top">
-                    {isOwner ? (
-                      <button className="avatar-btn" aria-label="编辑头像与简介" onClick={openProfileEditor}>
-                        <img src={avatarSrc} alt={studioName} />
-                      </button>
-                    ) : (
-                      <div className="avatar-btn">
-                        <img src={avatarSrc} alt={studioName} />
-                      </div>
-                    )}
-                    <div className="profile-identity">
-                      <h2>{studioName}</h2>
-                      <p className="muted">{studioTagline}</p>
-                    </div>
-                    {isOwner && (
-                      <button className="edit-bio-btn" aria-label="编辑个人简介" onClick={openProfileEditor}>
-                        <Pencil1Icon />
-                      </button>
-                    )}
-                  </div>
-                  <p className="prose drawer-bio">{studioBio}</p>
-                  {studioContact && <p className="profile-contact">联系：{studioContact}</p>}
-                  <div className="drawer-stats">
-                    <span>
-                      <strong>{data.works.length}</strong> 作品
-                    </span>
-                    <span>
-                      <strong>{data.projects.length}</strong> 项目
-                    </span>
-                    {isOwner && (
-                      <span>
-                        <strong>{publishedCount}</strong> 已发布
-                      </span>
-                    )}
-                  </div>
-                </section>
+        <>
+          <aside className="v2-rail" aria-label="桌面端主导航栏">
+            <div className="v2-rail-top">
+              <button
+                type="button"
+                className="v2-rail-logo"
+                aria-label="返回首页"
+                onClick={() => {
+                  switchTab('home');
+                  setHomeCategory('推荐');
+                }}
+              >
+                <img src="/ba.svg" alt="Bezalel" />
+              </button>
+              <button
+                type="button"
+                className={'v2-rail-btn' + (!work && !project && activeTab === 'home' ? ' active' : '')}
+                onClick={() => switchTab('home')}
+              >
+                <HomeIcon />
+                <span>首页</span>
+              </button>
+              <button
+                type="button"
+                className={'v2-rail-btn' + (!work && !project && activeTab === 'search' ? ' active' : '')}
+                onClick={() => switchTab('search')}
+              >
+                <MagnifyingGlassIcon />
+                <span>搜索</span>
+              </button>
+              <button
+                type="button"
+                className={'v2-rail-btn' + (!work && !project && activeTab === 'mine' ? ' active' : '')}
+                onClick={() => switchTab('mine')}
+              >
+                <PersonIcon />
+                <span>我的</span>
+              </button>
+            </div>
+            <div className="v2-rail-bottom">
+              <button
+                type="button"
+                className={'v2-rail-btn' + (modal === 'settings' ? ' active' : '')}
+                aria-label="打开设置"
+                onClick={() => open('settings')}
+              >
+                <GearIcon />
+                <span>设置</span>
+              </button>
+            </div>
+          </aside>
 
-                <section className="drawer-section">
-                  <div className="eyebrow">展厅分区跳转</div>
-                  <div className="drawer-nav-grid">
-                    {exhibitionViews.map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        className={'drawer-nav-chip' + (!work && !project && viewFilter === v ? ' active' : '')}
-                        onClick={() => jumpToView(v)}
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                {data.projects.length > 0 && (
-                  <section className="drawer-section">
-                    <div className="eyebrow">项目直达</div>
-                    <div className="drawer-jump-list">
-                      {data.projects.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          className={'drawer-jump-item' + (projectId === p.id ? ' active' : '')}
-                          onClick={() => {
-                            onNavigate();
-                            setWorkId(null);
-                            setProjectId(p.id);
-                            setStage(p.stage);
-                            setSideDrawer('none');
-                          }}
-                        >
-                          <ArchiveIcon />
-                          <span>
-                            <strong>{p.title}</strong>
-                            <small>
-                              {p.stage} · {p.shots.length} 镜头
-                            </small>
-                          </span>
-                          <ChevronRightIcon />
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {data.works.length > 0 && (
-                  <section className="drawer-section">
-                    <div className="eyebrow">作品直达</div>
-                    <div className="drawer-jump-list">
-                      {data.works.map((w) => {
-                        const preview = w.cover || (w.type?.startsWith('image/') ? w.media : '');
-                        return (
-                          <button
-                            key={w.id}
-                            type="button"
-                            className={'drawer-jump-item' + (workId === w.id ? ' active' : '')}
-                            onClick={() => {
-                              onNavigate();
-                              setProjectId(null);
-                              setWorkId(w.id);
-                              setSideDrawer('none');
-                            }}
-                          >
-                            {preview ? (
-                              <img className="drawer-mini-thumb" src={resolveBackendUrl(preview)} alt="" />
-                            ) : (
-                              <VideoIcon />
-                            )}
-                            <span>
-                              <strong>{w.title}</strong>
-                              <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
-                            </span>
-                            <ChevronRightIcon />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-              </div>
-              <div className="drawer-footer">
-                <button
-                  type="button"
-                  className="drawer-footer-btn"
-                  onClick={() => setSideDrawer('settings')}
-                >
-                  <GearIcon />
-                  <span>页面设置</span>
-                </button>
-                <button
-                  type="button"
-                  className="drawer-footer-btn"
-                  onClick={() => {
-                    setSideDrawer('none');
-                    share('/', studioName);
-                  }}
-                >
-                  <Share1Icon />
-                  <span>分享展厅</span>
-                </button>
-              </div>
-            </aside>
-          ) : (
-            <aside className="side-drawer drawer-right" role="dialog" aria-modal="true" aria-label="展厅与外观设置">
-              <div className="drawer-head">
-                <span className="eyebrow" style={{ margin: 0 }}>
-                  设置 · APPEARANCE &amp; STUDIO
-                </span>
-                <button type="button" aria-label="关闭设置" onClick={() => setSideDrawer('none')}>
-                  <Cross2Icon />
-                </button>
-              </div>
-              <div className="drawer-body">
-                <section className="drawer-section">
-                  <div className="eyebrow">主题色彩</div>
-                  <div className="theme-picker" role="radiogroup" aria-label="界面色彩主题">
-                    {themes.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={theme === t.id}
-                        className={'theme-chip' + (theme === t.id ? ' active' : '')}
-                        onClick={() => {
-                          setTheme(t.id);
-                          safeSetLocal('bezalel-theme', t.id);
-                          notify(`已切换至「${t.name}」主题`);
-                        }}
-                      >
-                        <i className="theme-swatch" style={{ background: t.swatch }} />
-                        <span>{t.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="drawer-section">
-                  <div className="eyebrow">展厅排版视图</div>
-                  <div className="layout-card-picker">
-                    <button
-                      type="button"
-                      className={'layout-mode-card' + (worksLayout === 'grid' ? ' active' : '')}
-                      onClick={() => setWorksLayout('grid')}
-                    >
-                      <strong>双列画廊</strong>
-                      <small>轻盈通透的多图并列浏览</small>
-                    </button>
-                    <button
-                      type="button"
-                      className={'layout-mode-card' + (worksLayout === 'cinema' ? ' active' : '')}
-                      onClick={() => setWorksLayout('cinema')}
-                    >
-                      <strong>影院大图</strong>
-                      <small>沉浸式宽幅视觉展映</small>
-                    </button>
-                  </div>
-                </section>
-
-                <section className="drawer-section">
-                  <div className="eyebrow">动效与基础设置</div>
-                  <label className="list-row toggle-row">
-                    <input
-                      type="checkbox"
-                      checked={motion}
-                      onChange={(e) => {
-                        setMotion(e.target.checked);
-                        safeSetLocal('bezalel-motion', e.target.checked ? 'on' : 'off');
-                      }}
-                    />
-                    <span>
-                      启动磨砂瀑布流动画
-                      <small>进入展厅时展示磨砂玻璃瀑布流与 Bezalel 字体浮现</small>
-                    </span>
-                  </label>
-                  <button
-                    type="button"
-                    className="list-row"
-                    onClick={() => {
-                      setSideDrawer('none');
-                      setMotion(true);
-                      safeSetLocal('bezalel-motion', 'on');
-                      setIntro(true);
-                    }}
-                  >
-                    <VideoIcon />
-                    <span>
-                      预览开场动效
-                      <small>立即重播磨砂瀑布流与 Bezalel 入场动画</small>
-                    </span>
-                    <ArrowRightIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="list-row"
-                    onClick={() => {
-                      setSideDrawer('none');
-                      share('/', studioName);
-                    }}
-                  >
-                    <Share1Icon />
-                    <span>
-                      分享「{studioName}」主页
-                      <small>生成二维码或复制直达链接</small>
-                    </span>
-                    <ArrowRightIcon />
-                  </button>
-                </section>
-
-                <section className="drawer-section">
-                  <div className="eyebrow">{isOwner ? '主理人工作室管理' : '主理人入口'}</div>
-                  {isOwner ? (
-                    <>
-                      <button type="button" className="list-row" onClick={openProfileEditor}>
-                        <Pencil1Icon />
-                        <span>
-                          编辑个人简介
-                          <small>头像、名称、身份标签与联系方式</small>
-                        </span>
-                        <ArrowRightIcon />
-                      </button>
-                      <button type="button" className="list-row" onClick={openConnectModal}>
-                        <MobileIcon />
-                        <span>
-                          手机扫码 / 小程序同步
-                          <small>生成 6 位免密同步码与跨端二维码</small>
-                        </span>
-                        <ArrowRightIcon />
-                      </button>
-                      <button
-                        type="button"
-                        className="list-row"
-                        onClick={() => {
-                          setLibrary('灵感');
-                          open('library');
-                        }}
-                      >
-                        <BookmarkIcon />
-                        <span>
-                          创作资料库
-                          <small>灵感收藏与音乐音效素材</small>
-                        </span>
-                        <ArrowRightIcon />
-                      </button>
-                      <button
-                        type="button"
-                        className="list-row"
-                        onClick={() =>
-                          perform(async () => {
-                            await refresh();
-                            notify('已刷新本地保存的作品与项目数据');
-                          })
-                        }
-                      >
-                        <CheckIcon className="accent" />
-                        <span>
-                          同步本地存储数据
-                          <small>
-                            {user?.email} · 本地版本 {version}
-                          </small>
-                        </span>
-                        <ArrowRightIcon />
-                      </button>
-                      <button
-                        type="button"
-                        className="list-row danger"
-                        onClick={() => {
-                          onNavigate();
-                          safeRemoveLocal(ADMIN_SESSION_KEY);
-                          clearAuthTokens();
-                          setUser(null);
-                          setQuickInfo(null);
-                          setSideDrawer('none');
-                          notify('已退出管理模式，当前为访客浏览视角');
-                        }}
-                      >
-                        <ExitIcon />
-                        <span>退出管理模式（预览访客视角）</span>
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="list-row" onClick={() => open('auth')}>
-                      <PersonIcon />
-                      <span>
-                        主理人管理登录
-                        <small>仅限创作者本人验证登录以管理与上传作品</small>
-                      </span>
-                      <ArrowRightIcon />
-                    </button>
-                  )}
-                </section>
-              </div>
-            </aside>
-          )}
-        </div>
+          <nav className="v2-tabbar" aria-label="底部主导航栏">
+            <button
+              type="button"
+              className={'v2-tab-item' + (!work && !project && activeTab === 'home' ? ' active' : '')}
+              onClick={() => switchTab('home')}
+            >
+              <HomeIcon />
+              <span>首页</span>
+            </button>
+            <button
+              type="button"
+              className={'v2-tab-item' + (!work && !project && activeTab === 'search' ? ' active' : '')}
+              onClick={() => switchTab('search')}
+            >
+              <MagnifyingGlassIcon />
+              <span>搜索</span>
+            </button>
+            <button
+              type="button"
+              className={'v2-tab-item' + (!work && !project && activeTab === 'mine' ? ' active' : '')}
+              onClick={() => switchTab('mine')}
+            >
+              <PersonIcon />
+              <span>我的</span>
+            </button>
+          </nav>
+        </>
       )}
       {intro && motion && (
         <div
@@ -2133,7 +1827,12 @@ export function Studio({
             if (e.target === e.currentTarget && !busy) close();
           }}
         >
-          <section className="modal" role="dialog" aria-modal="true" aria-label={modalTitleMap[modal] || '编辑内容'}>
+          <section
+            className={'modal' + (modal === 'settings' ? ' v2-settings-modal' : '')}
+            role="dialog"
+            aria-modal="true"
+            aria-label={modalTitleMap[modal] || '编辑内容'}
+          >
             <header>
               <h2>{modalTitleMap[modal] || '编辑内容'}</h2>
               <div className="modal-header-actions">
@@ -2148,7 +1847,132 @@ export function Studio({
               </div>
             </header>
             <div className="modal-body">
-              {modal === 'connect' ? (
+              {modal === 'settings' ? (
+                <div className="v2-settings-panel">
+                  <div className="v2-setting-block">
+                    <div className="eyebrow">主题色彩</div>
+                    <div className="theme-picker" role="radiogroup" aria-label="界面色彩主题">
+                      {themes.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={theme === t.id}
+                          className={'theme-chip' + (theme === t.id ? ' active' : '')}
+                          onClick={() => {
+                            setTheme(t.id);
+                            safeSetLocal('bezalel-theme', t.id);
+                            notify(`已切换至「${t.name}」主题`);
+                          }}
+                        >
+                          <i className="theme-swatch" style={{ background: t.swatch }} />
+                          <span>{t.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="v2-setting-block">
+                    <div className="eyebrow">作品卡片布局</div>
+                    <div className="v2-seg-control">
+                      <button
+                        type="button"
+                        className={worksLayout === 'grid' ? 'active' : ''}
+                        onClick={() => setWorksLayout('grid')}
+                      >
+                        双列网格
+                      </button>
+                      <button
+                        type="button"
+                        className={worksLayout === 'cinema' ? 'active' : ''}
+                        onClick={() => setWorksLayout('cinema')}
+                      >
+                        单列大图
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="v2-setting-block">
+                    <div className="eyebrow">入场动效</div>
+                    <div className="v2-motion-row">
+                      <label className="v2-switch-label">
+                        <input
+                          type="checkbox"
+                          checked={motion}
+                          onChange={(e) => {
+                            setMotion(e.target.checked);
+                            safeSetLocal('bezalel-motion', e.target.checked ? 'on' : 'off');
+                          }}
+                        />
+                        <span>启动磨砂瀑布流开场动画</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="v2-mini-link"
+                        onClick={() => {
+                          close();
+                          setMotion(true);
+                          safeSetLocal('bezalel-motion', 'on');
+                          setIntro(true);
+                        }}
+                      >
+                        重播
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="v2-setting-block">
+                    <div className="eyebrow">主理人管理</div>
+                    {isOwner ? (
+                      <div className="v2-auth-box">
+                        <div className="v2-auth-status">
+                          <CheckIcon className="accent" />
+                          <span>
+                            已登录管理模式
+                            <small>{user?.email}</small>
+                          </span>
+                        </div>
+                        <div className="v2-auth-actions">
+                          <button
+                            type="button"
+                            className="v2-ghost-btn"
+                            onClick={() => {
+                              close();
+                              switchTab('mine');
+                            }}
+                          >
+                            前往我的工作台
+                          </button>
+                          <button
+                            type="button"
+                            className="v2-ghost-btn danger-tint"
+                            onClick={() => {
+                              safeRemoveLocal(ADMIN_SESSION_KEY);
+                              clearAuthTokens();
+                              setUser(null);
+                              setQuickInfo(null);
+                              close();
+                              notify('已退出管理模式，当前为访客浏览视角');
+                            }}
+                          >
+                            <ExitIcon />
+                            <span>退出管理</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button type="button" className="list-row v2-login-entry" onClick={() => open('auth')}>
+                        <PersonIcon />
+                        <span>
+                          主理人管理登录
+                          <small>验证邮箱密码或 6 位同步码以管理作品</small>
+                        </span>
+                        <ArrowRightIcon />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : modal === 'connect' ? (
                 <div className="connect-panel">
                   <QrCodeView value={connectTargetUrl} />
                   <p className="connect-caption">
