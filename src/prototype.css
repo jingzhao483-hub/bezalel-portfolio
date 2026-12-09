@@ -2537,3 +2537,160 @@ body:has(.desktop-app) {
   background: rgba(229, 213, 183, 0.22);
   color: #e5d5b7;
 }
+
+/* =====================================================================
+   v2.1 Mine Page: layered profile card + 4-column workbench grid
+   ===================================================================== */
+.v2-mine-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.v2-mine-page > .v2-topbar {
+  margin-bottom: -6px;
+}
+.v2-mine-page .v2-sub-section {
+  margin-top: 0;
+}
+.v2-mine-page .v2-profile-card {
+  margin-top: 0;
+  padding: 20px 18px 18px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid rgba(34, 58, 84, 0.06);
+  box-shadow: 0 2px 14px rgba(28, 52, 78, 0.05);
+}
+.v2-mine-page .v2-profile-bio {
+  margin: 14px 0 0 !important;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.v2-mine-page .v2-stats {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.v2-mine-page .v2-stats span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.v2-mine-page .v2-stats strong {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--fg);
+}
+.v2-mine-page .v2-stats em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
+}
+.v2-mine-page .v2-profile-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.v2-mine-page .v2-profile-actions.single {
+  grid-template-columns: 1fr;
+}
+.studio-app .v2-mine-page .v2-profile-actions .v2-ghost-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: rgba(34, 58, 84, 0.06);
+  border: 0;
+  color: var(--fg);
+}
+.studio-app .v2-mine-page .v2-profile-actions .v2-ghost-btn.primary-tint {
+  background: var(--yellow);
+  color: #ffffff;
+}
+
+.v2-workbench-card {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 14px 6px 12px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid rgba(34, 58, 84, 0.06);
+  box-shadow: 0 2px 14px rgba(28, 52, 78, 0.05);
+}
+.studio-app .v2-wb-item {
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  color: var(--fg);
+}
+.v2-wb-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(34, 58, 84, 0.06);
+  color: var(--muted);
+}
+.v2-wb-icon.accent {
+  background: rgba(43, 80, 115, 0.12);
+  color: var(--yellow);
+}
+.studio-app .v2-wb-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.v2-wb-label {
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--fg);
+}
+.v2-mine-page .v2-section-title {
+  margin-bottom: 10px;
+  padding-left: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.studio-app[data-theme="warm-ivory"] .v2-mine-page .v2-profile-card,
+.studio-app[data-theme="warm-ivory"] .v2-workbench-card {
+  background: #fffefb;
+}
+.studio-app[data-theme="deep-slate"] .v2-workbench-card,
+.studio-app[data-theme="deep-slate"] .v2-mine-page .v2-profile-card {
+  background: rgba(226, 238, 250, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.studio-app[data-theme="deep-slate"] .v2-wb-icon {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--muted);
+}
+.studio-app[data-theme="deep-slate"] .v2-wb-icon.accent {
+  background: rgba(229, 213, 183, 0.18);
+  color: #e5d5b7;
+}
+.studio-app[data-theme="deep-slate"] .v2-mine-page .v2-profile-actions .v2-ghost-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--fg);
+}
+.studio-app[data-theme="deep-slate"] .v2-mine-page .v2-profile-actions .v2-ghost-btn.primary-tint {
+  background: #e5d5b7;
+  color: #13202d;
+}

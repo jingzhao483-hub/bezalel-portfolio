@@ -1428,66 +1428,76 @@ export function Studio({
         <p className="v2-profile-bio">{studioBio}</p>
         {studioContact && <p className="v2-profile-contact">合作联系：{studioContact}</p>}
 
-        <div className="v2-profile-bar">
-          <div className="v2-stats">
+        <div className="v2-stats">
+          <span>
+            <strong>{data.works.length}</strong>
+            <em>作品</em>
+          </span>
+          <span>
+            <strong>{data.projects.length}</strong>
+            <em>项目</em>
+          </span>
+          {isOwner && (
             <span>
-              <strong>{data.works.length}</strong> 作品
+              <strong>{publishedCount}</strong>
+              <em>已发布</em>
             </span>
-            <span>
-              <strong>{data.projects.length}</strong> 项目
-            </span>
-            {isOwner && (
-              <span>
-                <strong>{publishedCount}</strong> 已发布
-              </span>
-            )}
-          </div>
-          <div className="v2-profile-actions">
-            {isOwner && (
-              <button type="button" className="v2-ghost-btn" onClick={openProfileEditor}>
-                <Pencil1Icon />
-                <span>编辑名片</span>
-              </button>
-            )}
-            <button type="button" className="v2-ghost-btn primary-tint" onClick={() => share('/', studioName)}>
-              <Share1Icon />
-              <span>分享展厅</span>
-            </button>
-          </div>
+          )}
         </div>
 
-        {isOwner && (
-          <div className="v2-owner-quickbar">
-            <button type="button" className="v2-quick-btn solid" onClick={() => workForm()}>
-              <UploadIcon />
-              <span>上传作品</span>
+        <div className={'v2-profile-actions' + (isOwner ? '' : ' single')}>
+          {isOwner && (
+            <button type="button" className="v2-ghost-btn" onClick={openProfileEditor}>
+              <Pencil1Icon />
+              <span>编辑名片</span>
             </button>
-            <button
-              type="button"
-              className="v2-quick-btn"
-              onClick={() => open('project', { title: '', synopsis: '', stage: '梗概' })}
-            >
-              <PlusIcon />
-              <span>新建项目</span>
-            </button>
-            <button
-              type="button"
-              className="v2-quick-btn"
-              onClick={() => {
-                setLibrary('灵感');
-                open('library');
-              }}
-            >
-              <BookmarkIcon />
-              <span>资料库</span>
-            </button>
-            <button type="button" className="v2-quick-btn" onClick={openConnectModal}>
-              <MobileIcon />
-              <span>扫码同步</span>
-            </button>
-          </div>
-        )}
+          )}
+          <button type="button" className="v2-ghost-btn primary-tint" onClick={() => share('/', studioName)}>
+            <Share1Icon />
+            <span>分享展厅</span>
+          </button>
+        </div>
       </section>
+
+      {isOwner && (
+        <section className="v2-workbench-card" aria-label="主理人工作台">
+          <button type="button" className="v2-wb-item" onClick={() => workForm()}>
+            <span className="v2-wb-icon accent">
+              <UploadIcon />
+            </span>
+            <span className="v2-wb-label">上传作品</span>
+          </button>
+          <button
+            type="button"
+            className="v2-wb-item"
+            onClick={() => open('project', { title: '', synopsis: '', stage: '梗概' })}
+          >
+            <span className="v2-wb-icon">
+              <PlusIcon />
+            </span>
+            <span className="v2-wb-label">新建项目</span>
+          </button>
+          <button
+            type="button"
+            className="v2-wb-item"
+            onClick={() => {
+              setLibrary('灵感');
+              open('library');
+            }}
+          >
+            <span className="v2-wb-icon">
+              <BookmarkIcon />
+            </span>
+            <span className="v2-wb-label">资料库</span>
+          </button>
+          <button type="button" className="v2-wb-item" onClick={openConnectModal}>
+            <span className="v2-wb-icon">
+              <MobileIcon />
+            </span>
+            <span className="v2-wb-label">扫码同步</span>
+          </button>
+        </section>
+      )}
 
       {data.projects.length > 0 && (
         <section className="v2-sub-section">
