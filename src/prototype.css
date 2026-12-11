@@ -1976,8 +1976,12 @@ body:has(.desktop-app) {
   margin-bottom: 12px;
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(34, 58, 84, 0.1);
-  box-shadow: 0 4px 12px rgba(28, 52, 78, 0.08);
+  border: 0;
+  outline: none;
+  box-shadow: 0 4px 12px rgba(28, 52, 78, 0.06);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .v2-rail-logo img {
   width: 24px;
@@ -1986,26 +1990,46 @@ body:has(.desktop-app) {
 .studio-app .v2-rail-btn {
   width: 58px;
   padding: 9px 4px;
-  border-radius: 13px;
+  border-radius: 14px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
   flex-direction: column;
   gap: 4px;
   color: var(--muted);
   font-size: 11.5px;
   font-weight: 500;
 }
+.studio-app .v2-rail-btn:focus,
+.studio-app .v2-rail-btn:focus-visible,
+.studio-app .v2-rail-logo:focus,
+.studio-app .v2-rail-logo:focus-visible,
+.studio-app .studio-signature:focus,
+.studio-app .studio-signature:focus-visible,
+.studio-app .v2-tab-item:focus,
+.studio-app .v2-tab-item:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.studio-app .studio-signature {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
 .studio-app .v2-rail-btn svg {
   width: 20px;
   height: 20px;
 }
 .studio-app .v2-rail-btn:hover {
-  background: rgba(255, 255, 255, 0.68);
+  background: rgba(43, 80, 115, 0.06);
   color: var(--fg);
 }
 .studio-app .v2-rail-btn.active {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(43, 80, 115, 0.12);
   color: var(--yellow);
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(34, 58, 84, 0.08);
+  border: 0;
+  box-shadow: none;
 }
 
 /* 2. Mobile Fixed Bottom Tab Bar (56px + Safe Area, White Frosted Glass) */
@@ -2510,7 +2534,6 @@ body:has(.desktop-app) {
   border-color: rgba(255, 255, 255, 0.1);
 }
 .studio-app[data-theme="deep-slate"] .v2-rail-logo,
-.studio-app[data-theme="deep-slate"] .v2-rail-btn.active,
 .studio-app[data-theme="deep-slate"] .v2-work-card,
 .studio-app[data-theme="deep-slate"] .v2-profile-card,
 .studio-app[data-theme="deep-slate"] .v2-jump-row,
@@ -2523,6 +2546,24 @@ body:has(.desktop-app) {
   background: rgba(226, 238, 250, 0.08);
   border-color: rgba(255, 255, 255, 0.14);
   color: var(--fg);
+}
+.studio-app[data-theme="warm-ivory"] .v2-rail-btn:hover {
+  background: rgba(77, 69, 58, 0.06);
+}
+.studio-app[data-theme="warm-ivory"] .v2-rail-btn.active {
+  background: rgba(77, 69, 58, 0.12);
+  color: var(--yellow);
+  border: 0;
+  box-shadow: none;
+}
+.studio-app[data-theme="deep-slate"] .v2-rail-btn:hover {
+  background: rgba(226, 238, 250, 0.06);
+}
+.studio-app[data-theme="deep-slate"] .v2-rail-btn.active {
+  background: rgba(229, 213, 183, 0.16);
+  color: #e5d5b7;
+  border: 0;
+  box-shadow: none;
 }
 .studio-app[data-theme="deep-slate"] .v2-chip.active,
 .studio-app[data-theme="deep-slate"] .v2-ghost-btn.primary-tint {
@@ -2693,4 +2734,133 @@ body:has(.desktop-app) {
 .studio-app[data-theme="deep-slate"] .v2-mine-page .v2-profile-actions .v2-ghost-btn.primary-tint {
   background: #e5d5b7;
   color: #13202d;
+}
+
+/* =====================================================================
+   v2.2 Desktop Mine Width Constraint & iOS Grouped Accordion Cards
+   ===================================================================== */
+.desktop-app .v2-mine-page {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.v2-accordion-card {
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid rgba(34, 58, 84, 0.06);
+  box-shadow: 0 2px 14px rgba(28, 52, 78, 0.05);
+  overflow: hidden;
+}
+.studio-app .v2-acc-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  border-radius: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+}
+.studio-app .v2-acc-header:focus,
+.studio-app .v2-acc-header:focus-visible,
+.studio-app .v2-acc-row:focus,
+.studio-app .v2-acc-row:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.v2-acc-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--fg);
+  letter-spacing: 0.01em;
+}
+.v2-acc-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.v2-acc-badge {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(43, 80, 115, 0.09);
+  color: var(--yellow);
+}
+.studio-app .v2-acc-chevron {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.v2-accordion-card.is-open .v2-acc-chevron {
+  transform: rotate(90deg);
+}
+.v2-acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+.v2-accordion-card.is-open .v2-acc-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.v2-acc-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.v2-acc-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 18px;
+  border-top: 1px solid var(--line);
+}
+.studio-app .v2-acc-row {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 12px 0;
+  gap: 12px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+}
+.studio-app .v2-acc-row + .v2-acc-row {
+  border-top: 1px solid var(--line);
+}
+.studio-app .v2-acc-row:hover {
+  opacity: 0.78;
+}
+.studio-app .v2-row-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  opacity: 0.65;
+}
+
+.studio-app[data-theme="warm-ivory"] .v2-accordion-card {
+  background: #fffefb;
+}
+.studio-app[data-theme="warm-ivory"] .v2-acc-badge {
+  background: rgba(77, 69, 58, 0.1);
+}
+.studio-app[data-theme="deep-slate"] .v2-accordion-card {
+  background: rgba(226, 238, 250, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.studio-app[data-theme="deep-slate"] .v2-acc-badge {
+  background: rgba(229, 213, 183, 0.18);
+  color: #e5d5b7;
 }

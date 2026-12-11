@@ -263,6 +263,8 @@ export function Studio({
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [homeCategory, setHomeCategory] = useState<HomeCategory>('推荐');
   const [searchTag, setSearchTag] = useState<SearchFilterTag>('全部');
+  const [projectsOpen, setProjectsOpen] = useState(true);
+  const [worksOpen, setWorksOpen] = useState(false);
   const [data, setData] = useState<Data>(empty);
   const [user, setUser] = useState<User | null>(null);
   const [ownerProfile, setOwnerProfile] = useState<Omit<User, 'email'> | null>(null);
@@ -301,6 +303,8 @@ export function Studio({
   const [motion, setMotion] = useState(() => safeGetLocal('bezalel-motion') !== 'off');
 
   const toastTimerRef = useRef<number | null>(null);
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef<number | null>(null);
   const pendingIntentRef = useRef<'upload-work' | null>(null);
   const formOpen = useRef(false);
   formOpen.current = !!modal;
@@ -421,6 +425,29 @@ export function Studio({
     setActiveTab(tab);
     setWorkId(null);
     setProjectId(null);
+  };
+
+  const handleLogoTap = () => {
+    switchTab('home');
+    setHomeCategory('推荐');
+    if (logoTapTimerRef.current) {
+      window.clearTimeout(logoTapTimerRef.current);
+    }
+    logoTapCountRef.current += 1;
+    if (logoTapCountRef.current >= 5) {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+      if (isOwner) {
+        notify(`当前已处于「${studioName}」主理人管理模式`);
+      } else {
+        open('auth');
+      }
+      return;
+    }
+    logoTapTimerRef.current = window.setTimeout(() => {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+    }, 1800);
   };
 
   const open = (name: string, value: any = {}) => {
@@ -1500,44 +1527,103 @@ export function Studio({
       )}
 
       {data.projects.length > 0 && (
-        <section className="v2-sub-section">
-          <div className="v2-section-title">项目与分镜直达</div>
-          <div className="v2-list-stack">{data.projects.map(projectRow)}</div>
+        <section className={'v2-accordion-card' + (projectsOpen ? ' is-open' : '')}>
+          <button
+            type="button"
+            className="v2-acc-header"
+            aria-expanded={projectsOpen}
+            onClick={() => setProjectsOpen((v) => !v)}
+          >
+            <span className="v2-acc-title">项目与分镜直达</span>
+            <span className="v2-acc-right">
+              <span className="v2-acc-badge">{data.projects.length}</span>
+              <ChevronRightIcon className="v2-acc-chevron" />
+            </span>
+          </button>
+          <div className="v2-acc-panel" aria-hidden={!projectsOpen}>
+            <div className="v2-acc-inner">
+              <div className="v2-acc-list">
+                {data.projects.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="v2-acc-row"
+                    onClick={() => {
+                      onNavigate();
+                      setWorkId(null);
+                      setProjectId(p.id);
+                      setStage(p.stage);
+                    }}
+                  >
+                    {p.cover ? (
+                      <img className="v2-jump-thumb" src={resolveBackendUrl(p.cover)} alt="" loading="lazy" />
+                    ) : (
+                      <span className="v2-jump-icon">
+                        <ArchiveIcon />
+                      </span>
+                    )}
+                    <span className="v2-jump-meta">
+                      <strong>{p.title}</strong>
+                      <small>
+                        {p.stage}创作 · {p.shots.length} 个镜头
+                      </small>
+                    </span>
+                    <ChevronRightIcon className="v2-row-arrow" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
       )}
 
       {data.works.length > 0 && (
-        <section className="v2-sub-section">
-          <div className="v2-section-title">全部作品直达</div>
-          <div className="v2-jump-list">
-            {data.works.map((w) => {
-              const preview = w.cover || (w.type?.startsWith('image/') ? w.media : '');
-              return (
-                <button
-                  key={w.id}
-                  type="button"
-                  className="v2-jump-row"
-                  onClick={() => {
-                    onNavigate();
-                    setProjectId(null);
-                    setWorkId(w.id);
-                  }}
-                >
-                  {preview ? (
-                    <img className="v2-jump-thumb" src={resolveBackendUrl(preview)} alt="" loading="lazy" />
-                  ) : (
-                    <span className="v2-jump-icon">
-                      <VideoIcon />
-                    </span>
-                  )}
-                  <span className="v2-jump-meta">
-                    <strong>{w.title}</strong>
-                    <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
-                  </span>
-                  <ChevronRightIcon />
-                </button>
-              );
-            })}
+        <section className={'v2-accordion-card' + (worksOpen ? ' is-open' : '')}>
+          <button
+            type="button"
+            className="v2-acc-header"
+            aria-expanded={worksOpen}
+            onClick={() => setWorksOpen((v) => !v)}
+          >
+            <span className="v2-acc-title">全部作品直达</span>
+            <span className="v2-acc-right">
+              <span className="v2-acc-badge">{data.works.length}</span>
+              <ChevronRightIcon className="v2-acc-chevron" />
+            </span>
+          </button>
+          <div className="v2-acc-panel" aria-hidden={!worksOpen}>
+            <div className="v2-acc-inner">
+              <div className="v2-acc-list">
+                {data.works.map((w) => {
+                  const preview = w.cover || (w.type?.startsWith('image/') ? w.media : '');
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      className="v2-acc-row"
+                      onClick={() => {
+                        onNavigate();
+                        setProjectId(null);
+                        setWorkId(w.id);
+                      }}
+                    >
+                      {preview ? (
+                        <img className="v2-jump-thumb" src={resolveBackendUrl(preview)} alt="" loading="lazy" />
+                      ) : (
+                        <span className="v2-jump-icon">
+                          <VideoIcon />
+                        </span>
+                      )}
+                      <span className="v2-jump-meta">
+                        <strong>{w.title}</strong>
+                        <small>{[w.category, w.role].filter(Boolean).join(' · ')}</small>
+                      </span>
+                      <ChevronRightIcon className="v2-row-arrow" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
       )}
@@ -1549,7 +1635,7 @@ export function Studio({
           type="button"
           className="studio-signature"
           aria-label="Bezalel 首页"
-          onClick={() => setHomeCategory('推荐')}
+          onClick={handleLogoTap}
         >
           <span className="brand-wordmark">{wordmark}</span>
         </button>
@@ -1606,7 +1692,7 @@ export function Studio({
   );
 
   const modalTitleMap: Record<string, string> = {
-    settings: '偏好与管理设置',
+    settings: isOwner ? '偏好与管理设置' : '页面偏好设置',
     library: library === '声音' ? '音乐音效库' : '创意灵感库',
     profile: '编辑个人简介',
     auth: '主理人管理验证',
@@ -1717,10 +1803,7 @@ export function Studio({
                 type="button"
                 className="v2-rail-logo"
                 aria-label="返回首页"
-                onClick={() => {
-                  switchTab('home');
-                  setHomeCategory('推荐');
-                }}
+                onClick={handleLogoTap}
               >
                 <img src="/ba.svg" alt="Bezalel" />
               </button>
@@ -1931,9 +2014,9 @@ export function Studio({
                     </div>
                   </div>
 
-                  <div className="v2-setting-block">
-                    <div className="eyebrow">主理人管理</div>
-                    {isOwner ? (
+                  {isOwner && (
+                    <div className="v2-setting-block">
+                      <div className="eyebrow">主理人管理</div>
                       <div className="v2-auth-box">
                         <div className="v2-auth-status">
                           <CheckIcon className="accent" />
@@ -1970,17 +2053,8 @@ export function Studio({
                           </button>
                         </div>
                       </div>
-                    ) : (
-                      <button type="button" className="list-row v2-login-entry" onClick={() => open('auth')}>
-                        <PersonIcon />
-                        <span>
-                          主理人管理登录
-                          <small>验证邮箱密码或 6 位同步码以管理作品</small>
-                        </span>
-                        <ArrowRightIcon />
-                      </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               ) : modal === 'connect' ? (
                 <div className="connect-panel">
